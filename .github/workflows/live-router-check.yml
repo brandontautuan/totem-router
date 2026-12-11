@@ -1,0 +1,41 @@
+name: Verify the public Totem Router release
+on:
+  push:
+    branches: [codex/live-router-check-20261210]
+permissions:
+  contents: read
+jobs:
+  space:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the browser test driver
+        run: npm install --prefix "$RUNNER_TEMP/router-qa" --no-audit --no-fund playwright-core@1.56.1
+      - name: Exercise the public Space
+        env:
+          NODE_PATH: ${{ runner.temp }}/router-qa/node_modules
+        run: node tests/live-space.cjs
+      - name: Save the live browser result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-space
+          path: /tmp/totem-router-check.png
+          if-no-files-found: ignore
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and exercise the published package
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          revision=$(git ls-remote https://github.com/brandontautuan/totem-router refs/heads/main | cut -f1)
+          echo "Installing public source $revision"
+          python -m pip install "totem-router[test] @ git+https://github.com/brandontautuan/totem-router.git@$revision"
+          python -m unittest discover -s tests
+          node --test tests/browser-router.test.mjs
