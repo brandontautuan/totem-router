@@ -2,6 +2,8 @@
 
 Run a local HTTP service that selects an agent for a task. Give it the role you need, a task description, and a roster. It returns an eligible agent ID and a reason, or `null` when nobody fits.
 
+Try routing a task in your browser. [Totem Router on Hugging Face](https://huggingface.co/spaces/totemlayer/totem-router)
+
 ## Install and run
 
 Use Python 3.10 or newer. Install directly from GitHub:

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Totem Router</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.5 Inter, system-ui, sans-serif; color: #172620; background: #f5f6ed; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(48rem, 100%); margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem) 1.25rem; }
+    header { border-bottom: 1px solid #bcc6bc; padding-bottom: 1rem; margin-bottom: 1.5rem; }
+    h1 { font-size: clamp(2.5rem, 7vw, 4.4rem); line-height: 1; letter-spacing: -.055em; margin: 0 0 .6rem; }
+    p { margin: .35rem 0; }
+    label { display: block; font-weight: 650; margin: 1rem 0 .35rem; }
+    textarea, select, button { font: inherit; border-radius: .4rem; }
+    textarea, select { width: 100%; border: 1px solid #819087; background: #fff; color: inherit; padding: .65rem .8rem; }
+    textarea { resize: vertical; }
+    #roster { font: .85rem/1.45 ui-monospace, monospace; }
+    select { width: auto; min-width: 10rem; }
+    button { display: block; margin-top: 1rem; padding: .6rem 1.25rem; color: white; background: #19593d; border: none; cursor: pointer; font-weight: 650; }
+    button:disabled { background: #577064; cursor: progress; }
+    :focus-visible { outline: 3px solid #2466a8; outline-offset: 2px; }
+    output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1rem; }
+    footer { margin-top: 2rem; } a { color: #19593d; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Totem Router</h1><p>Give the router a task and a roster. It selects an eligible agent or explains why nobody fits.</p></header>
+    <form id="route">
+      <label for="task">Task</label>
+      <textarea id="task" rows="2" required maxlength="24000">Translate the paragraph into French.</textarea>
+      <label for="kind">Role</label>
+      <select id="kind"><option value="specialist">Specialist</option><option value="orchestrator">Orchestrator</option></select>
+      <label for="roster">Candidate roster (JSON)</label>
+      <textarea id="roster" rows="5" required spellcheck="false">[
+  {"id":"fr","name":"French translator","capabilities":["French translation"]},
+  {"id":"db","name":"Database engineer","capabilities":["SQL tuning"]}
+]</textarea>
+      <p style="margin-top:.8rem">First use downloads 483–786 MB, depending on your device. Your task and roster stay in this browser.</p>
+      <button id="submit" type="submit">Route task</button>
+      <output id="result" aria-live="polite"></output>
+    </form>
+    <footer><a href="https://github.com/brandontautuan/totem-router">Source and API examples</a></footer>
+  </main>
+  <script type="module">
+    import {route} from "./router.mjs";
+    const form = document.getElementById('route');
+    const button = document.getElementById('submit');
+    const result = document.getElementById('result');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      let candidates;
+      try {
+        candidates = JSON.parse(document.getElementById('roster').value);
+      } catch {
+        result.textContent = 'Enter a valid JSON array for the roster.';
+        return;
+      }
+      const assignment = {kind: document.getElementById('kind').value, task: document.getElementById('task').value, candidates};
+      button.disabled = true;
+      result.textContent = 'Routing…';
+      try {
+        const decision = await route(assignment, message => { result.textContent = message; });
+        result.textContent = (decision.agentId === null ? 'No eligible match' : decision.agentId) + '\n' + decision.reason;
+      } catch (error) {
+        result.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
