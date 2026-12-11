@@ -22,7 +22,7 @@ async function check() {
     const page = await browser.newPage({viewport: {width: 1080, height: 950}});
     page.on('pageerror', e => console.log('Page error:', e.message));
     page.on('requestfailed', r => console.log('Failed request:', new URL(r.url()).pathname, r.failure().errorText));
-    await page.goto(space.host + '/index.html');
+    await page.goto((process.env.ROUTER_TEST_HOST || space.host) + '/index.html');
     const cases = [
       ['Unavailable', 'Translate the paragraph into French.', [offline], 'specialist', 'No eligible match'],
       ['Duplicate ID', 'Translate the paragraph into French.', [defaultRoster[0], defaultRoster[0]], 'specialist', 'Candidate IDs must be unique.'],
