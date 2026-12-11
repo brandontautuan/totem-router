@@ -30,7 +30,7 @@ test('model scores are restricted to an eligible agent or abstention', async () 
   generate.model = {config: {max_position_embeddings: 32768}};
   generate.tokenizer = {
     apply_chat_template() { return {size: 20}; },
-    encode(text) { return [text.trim() === 'None' ? 3 : 1]; },
+    encode(text) { return [text.trim() === 'B' ? 3 : 1]; },
   };
   const result = await route({...task, candidates: [ready, unavailable]}, () => {}, async () => generate);
   assert.equal(result.agentId, 'ready');
