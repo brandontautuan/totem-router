@@ -117,7 +117,7 @@ class LocalModel:
         ]
         inputs = self.tokenizer.apply_chat_template(
             messages, tokenize=True, add_generation_prompt=True, enable_thinking=False,
-            return_dict=True, return_tensors="pt",
+            return_dict=True, return_tensors="pt", tokenizer_kwargs={"return_token_type_ids": False},
         ).to(self.device)
         length = inputs["input_ids"].shape[1]
         limit = getattr(self.model.config, "max_position_embeddings", None) or self.tokenizer.model_max_length
