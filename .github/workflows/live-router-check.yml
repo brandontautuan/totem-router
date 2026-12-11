@@ -42,3 +42,8 @@ jobs:
           python -m pip install "totem-router[test] @ git+https://github.com/brandontautuan/totem-router.git@$revision"
           python -m unittest discover -s tests
           node --test tests/browser-router.test.mjs
+      - name: Route tasks through the default checkpoint
+        env:
+          OMP_NUM_THREADS: 4
+          PYTHONPATH: src
+        run: python tests/check_default_model.py

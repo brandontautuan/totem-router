@@ -13,9 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .routing import Assignment, ContextTooLong, InvalidDecision, LocalModel
-
-DEFAULT_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
+from .routing import DEFAULT_MODEL, Assignment, ContextTooLong, InvalidDecision, LocalModel
 
 
 class Message(BaseModel):
