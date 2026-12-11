@@ -12,11 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install the browser test driver
         run: npm install --prefix "$RUNNER_TEMP/router-qa" --no-audit --no-fund playwright-core@1.56.1
-      - name: Serve the proposed release for browser verification
-        run: python3 -m http.server 8181 --bind 127.0.0.1 --directory deploy/huggingface > /tmp/router-test-http.log 2>&1 &
       - name: Exercise the public Space
         env:
-          ROUTER_TEST_HOST: http://127.0.0.1:8181
           NODE_PATH: ${{ runner.temp }}/router-qa/node_modules
         run: node tests/live-space.cjs
       - name: Save the live browser result
@@ -45,5 +42,4 @@ jobs:
       - name: Route tasks through the default checkpoint
         env:
           OMP_NUM_THREADS: 4
-          PYTHONPATH: src
         run: python tests/check_default_model.py

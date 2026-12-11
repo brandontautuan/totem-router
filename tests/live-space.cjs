@@ -22,7 +22,7 @@ async function check() {
     const page = await browser.newPage({viewport: {width: 1080, height: 950}});
     page.on('pageerror', e => console.log('Page error:', e.message));
     page.on('requestfailed', r => console.log('Failed request:', new URL(r.url()).pathname, r.failure().errorText));
-    await page.goto((process.env.ROUTER_TEST_HOST || space.host) + '/index.html');
+    await page.goto(space.host + '/index.html');
     const cases = [
       ['Unavailable', 'Translate the paragraph into French.', [offline], 'specialist', 'No eligible match'],
       ['Duplicate ID', 'Translate the paragraph into French.', [defaultRoster[0], defaultRoster[0]], 'specialist', 'Candidate IDs must be unique.'],
@@ -30,6 +30,10 @@ async function check() {
       ['Database optimization', 'Profile a slow PostgreSQL query and tune the SQL indexes.', defaultRoster, 'specialist', 'db'],
       ['Coordination', 'Coordinate release milestones across our teams.', roles, 'orchestrator', 'pm'],
       ['No applicable skill', 'Repair the leaking copper pipe under my kitchen sink.', defaultRoster, 'specialist', 'No eligible match'],
+      ['Reordered roster', 'Rewrite our welcome letter in idiomatic French.', [...defaultRoster].reverse(), 'specialist', 'fr'],
+      ['Three candidates', 'Draw an icon for a weather app.', [
+        defaultRoster[1], {id: 'art', name: 'Illustrator', capabilities: ['Icon design', 'Vector illustration']}, defaultRoster[0],
+      ], 'specialist', 'art'],
     ];
     const button = page.getByRole('button', {name: 'Route task'});
     const result = page.locator('output');
