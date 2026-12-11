@@ -13,7 +13,7 @@ pip install "git+https://github.com/brandontautuan/totem-router.git"
 totem-router
 ```
 
-The first start downloads [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct), an upstream instruction model. Inference runs locally. The service automatically selects CUDA, Apple Silicon MPS, or CPU and listens on `127.0.0.1:8000`. On an NVIDIA host, install a matching CUDA-enabled PyTorch build if your environment ships CPU-only PyTorch. Use `totem-router --device cuda` to require the GPU.
+The first start downloads [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct), an upstream instruction model. Inference runs locally. The default model ranks the eligible roster alongside an explicit no-match option. The service automatically selects CUDA, Apple Silicon MPS, or CPU and listens on `127.0.0.1:8000`. On an NVIDIA host, install a matching CUDA-enabled PyTorch build if your environment ships CPU-only PyTorch. Use `totem-router --device cuda` to require the GPU.
 
 ## Send a task
 
