@@ -1,0 +1,48 @@
+# Totem Router as a systemd service. Copy to /etc/systemd/system/totem-router.service, put the repo at /opt/totem-router/app,
+# a Python venv with the dependencies at /opt/totem-router/venv, and settings in /etc/totem-router/router.env
+# Set ROUTER_WEIGHTS in that file. Then run systemctl daemon-reload and systemctl enable --now totem-router.
+[Unit]
+Description=Totem Router (agent routing model; loopback or private network only)
+Wants=network-online.target
+After=network-online.target nvidia-persistenced.service nvidia-kmod-load.service
+# Each start loads ~16 GB of weights; stop retrying only after 10 failed starts in 30 minutes.
+StartLimitIntervalSec=1800
+StartLimitBurst=10
+
+[Service]
+# READY is sent after weights are loaded and warmed and the port is listening; /health is unreachable before.
+Type=notify
+NotifyAccess=main
+User=totem-router
+Group=totem-router
+EnvironmentFile=/etc/totem-router/router.env
+# USE_HUB_KERNELS=NO: transformers 5.x otherwise swaps RMSNorm/SiLU/rotary for kernels downloaded from the
+# Hugging Face Hub at load time whenever the `kernels` package is installed. Offline mode needs local weights.
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 USE_HUB_KERNELS=NO HF_HUB_DISABLE_PROGRESS_BARS=1 TOKENIZERS_PARALLELISM=false HOME=/var/lib/totem-router
+# As root: wait for the NVIDIA driver and create its device nodes (fails, and is retried, until the GPU is up).
+ExecStartPre=+/usr/bin/nvidia-smi -L
+ExecStartPre=-+/usr/bin/nvidia-modprobe -u -c=0
+ExecStart=/opt/totem-router/venv/bin/python /opt/totem-router/app/serve/serve_router.py
+Restart=always
+RestartSec=3
+TimeoutStartSec=900
+TimeoutStopSec=30
+# The server pings only while its inference worker is alive; a wedged GPU gets the process restarted.
+WatchdogSec=60
+KillMode=mixed
+LimitNOFILE=65536
+# Hardening. The service only reads /opt/totem-router; GPU device nodes stay visible.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+StateDirectory=totem-router
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

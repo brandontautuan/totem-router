@@ -1,0 +1,6 @@
+Totem Router 8B
+Copyright 2026 Totem (totemlayer.com)
+
+This product includes a LoRA adapter trained on top of Qwen3-8B (https://huggingface.co/Qwen/Qwen3-8B),
+Copyright Alibaba Cloud / the Qwen team, licensed under the Apache License, Version 2.0.
+The base model weights are not redistributed here; they are downloaded from the Qwen repository at use time.
