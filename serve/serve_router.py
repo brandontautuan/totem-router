@@ -117,7 +117,7 @@ def reply_for(t, e, scores):
     agent = t["candidates"][e[3][pick - 1]] if pick else None
     reason = (f"Selected {agent['name']} for the {t['kind']} role: its skills" + (" and shared evidence" if agent.get("sharedContext") else "") + " fit the task."
               if agent else "No candidate has the required role, skills or evidence for this task.")
-    return {"choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps({"agentId": agent["id"] if agent else None, "reason": reason})}}]}
+    return {"choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps({"agentId": agent["id"] if agent else None, "reason": reason})}}]}
 
 
 @torch.inference_mode()
