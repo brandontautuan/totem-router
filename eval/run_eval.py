@@ -16,6 +16,8 @@ from totem_router import Router  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument("--adapter", default=None, help="repo id or dir (default: $TOTEM_ROUTER_ADAPTER or totemlayer/totem-router-8b)")
 ap.add_argument("--base", default=None, help="repo id or dir (default: $TOTEM_ROUTER_BASE or Qwen/Qwen3-8B)")
+ap.add_argument("--adapter-revision", default=None, help="Hub revision (default: the released one for the default repo)")
+ap.add_argument("--base-revision", default=None, help="Hub revision (default: the released one for the default repo)")
 ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate.jsonl"))
 ap.add_argument("--out", default=None)
 ap.add_argument("--reference", default=None)
@@ -24,7 +26,7 @@ a = ap.parse_args()
 
 rows = [json.loads(line) for line in open(a.data)]
 t0 = time.time()
-router = Router(adapter=a.adapter, base=a.base)
+router = Router(adapter=a.adapter, base=a.base, adapter_revision=a.adapter_revision, base_revision=a.base_revision)
 t_load = time.time() - t0
 t1 = time.time()
 decisions = router.route_many(rows, batch_size=a.batch)

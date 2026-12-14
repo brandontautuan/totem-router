@@ -13,6 +13,10 @@ from .encoding import MAX_CANDIDATES, Encoder, decide, forward, shared_context
 
 DEFAULT_BASE = "Qwen/Qwen3-8B"
 DEFAULT_ADAPTER = "totemlayer/totem-router-8b"
+# The Hub revisions the release was evaluated with. Downloads of the default repos are pinned to them, so an upstream
+# change to Qwen3-8B (weights, tokenizer or chat template) or to the adapter repo cannot silently change decisions.
+DEFAULT_BASE_REVISION = "b968826d9c46dd6066d109eabc6255188de91218"
+DEFAULT_ADAPTER_REVISION = "098655b3d133b9603917c77ad1abed374e627277"
 KINDS = ("orchestrator", "specialist")
 
 
@@ -53,13 +57,21 @@ def validate(request: Mapping[str, Any]) -> None:
         shared_context(c)
 
 
-def _abstain_margin(adapter: str) -> float:
+def resolve_revision(repo: str, revision: str | None = None) -> str | None:
+    """The Hub revision to load `repo` at: `revision` if given, the pinned release revision for the default base and
+    adapter repos, else None (the repo's default branch; ignored for local directories)."""
+    if revision:
+        return revision
+    return {DEFAULT_BASE: DEFAULT_BASE_REVISION, DEFAULT_ADAPTER: DEFAULT_ADAPTER_REVISION}.get(repo)
+
+
+def _abstain_margin(adapter: str, revision: str | None = None) -> float:
     path = os.path.join(adapter, "routing.json")
     if not os.path.isdir(adapter):
         try:
             from huggingface_hub import hf_hub_download
 
-            path = hf_hub_download(adapter, "routing.json")
+            path = hf_hub_download(adapter, "routing.json", revision=revision)
         except Exception:  # noqa: BLE001 - the margin is optional; 0.0 is the released default
             return 0.0
     try:
@@ -76,20 +88,27 @@ class Router:
              (default: $TOTEM_ROUTER_ADAPTER, else totemlayer/totem-router-8b).
     base:    base model repo id or directory, the Qwen3-8B the adapter was trained on
              (default: $TOTEM_ROUTER_BASE, else Qwen/Qwen3-8B).
+    adapter_revision / base_revision: Hub revision (commit, branch or tag) to load each repo at
+             (default: $TOTEM_ROUTER_ADAPTER_REVISION / $TOTEM_ROUTER_BASE_REVISION; the default repos are pinned to the
+             released revisions, other repo ids load their default branch).
     """
 
     def __init__(self, adapter: str | None = None, base: str | None = None, device: str = "cuda",
-                 dtype: torch.dtype = torch.bfloat16, margin: float | None = None):
+                 dtype: torch.dtype = torch.bfloat16, margin: float | None = None,
+                 adapter_revision: str | None = None, base_revision: str | None = None):
         from peft import PeftModel
 
         adapter = adapter or os.environ.get("TOTEM_ROUTER_ADAPTER", DEFAULT_ADAPTER)
         base = base or os.environ.get("TOTEM_ROUTER_BASE", DEFAULT_BASE)
+        adapter_revision = resolve_revision(adapter, adapter_revision or os.environ.get("TOTEM_ROUTER_ADAPTER_REVISION"))
+        base_revision = resolve_revision(base, base_revision or os.environ.get("TOTEM_ROUTER_BASE_REVISION"))
         self.device = device
-        self.tokenizer = AutoTokenizer.from_pretrained(base)
+        self.tokenizer = AutoTokenizer.from_pretrained(base, revision=base_revision)
         self.encoder = Encoder(self.tokenizer)
-        model = AutoModelForCausalLM.from_pretrained(base, dtype=dtype, device_map={"": device}, attn_implementation="sdpa")
-        self.model = PeftModel.from_pretrained(model, adapter).merge_and_unload().eval()
-        self.margin = _abstain_margin(adapter) if margin is None else margin
+        model = AutoModelForCausalLM.from_pretrained(base, revision=base_revision, dtype=dtype, device_map={"": device},
+                                                     attn_implementation="sdpa")
+        self.model = PeftModel.from_pretrained(model, adapter, revision=adapter_revision).merge_and_unload().eval()
+        self.margin = _abstain_margin(adapter, adapter_revision) if margin is None else margin
 
     def route(self, kind: str, task: str, candidates: Sequence[Mapping[str, Any]]) -> Decision:
         """Pick one candidate for `kind` ("orchestrator" or "specialist"), or abstain."""

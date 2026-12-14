@@ -13,6 +13,8 @@ bearer token. Works under systemd (Type=notify, watchdog, graceful drain on SIGT
 Configuration comes from flags or environment variables:
   ROUTER_WEIGHTS       merged weights dir (see merge_adapter.py); with ROUTER_ADAPTER set, the base model (dir or repo id)
   ROUTER_ADAPTER       optional LoRA adapter (dir or repo id), merged into ROUTER_WEIGHTS at every boot
+  ROUTER_WEIGHTS_REVISION / ROUTER_ADAPTER_REVISION  Hub revision for a repo id; Qwen/Qwen3-8B and
+                       totemlayer/totem-router-8b default to the released revisions
   ROUTER_HOST / ROUTER_PORT         bind address (127.0.0.1) and port (8162)
   ROUTER_MODEL_ID      model name OpenAI-style callers must send (totem-router-8b)
   ROUTER_DTYPE         bfloat16 (default) or float16 (for GPUs without bf16, such as a T4)
@@ -44,9 +46,14 @@ ap.add_argument("--batch", type=int, default=int(E("ROUTER_BATCH", "8")))
 ap.add_argument("--max-batch-tokens", type=int, default=int(E("ROUTER_MAX_BATCH_TOKENS", "32768")))
 ap.add_argument("--dtype", default=E("ROUTER_DTYPE", "bfloat16"))
 ap.add_argument("--api-key-file", default=E("ROUTER_API_KEY_FILE") or None)
+ap.add_argument("--weights-revision", default=E("ROUTER_WEIGHTS_REVISION") or None)
+ap.add_argument("--adapter-revision", default=E("ROUTER_ADAPTER_REVISION") or None)
 args = ap.parse_args()
 if not args.weights: ap.error("weights directory required (argument or ROUTER_WEIGHTS)")
 adapter = args.adapter if args.adapter and args.adapter != "-" else None
+from totem_router.router import resolve_revision  # noqa: E402
+weights_rev = resolve_revision(args.weights, args.weights_revision)
+adapter_rev = resolve_revision(adapter, args.adapter_revision) if adapter else None
 STALE_S = 30  # /health turns 503 when the inference worker has not checked in for this long
 REQUEST_TIMEOUT_S = 30  # the caller gets 503 after waiting this long
 
@@ -84,25 +91,26 @@ class Server(ThreadingHTTPServer):
 server = Server((args.host, args.port), None, bind_and_activate=False)
 server.server_bind()
 
-def load_settings(src):
+def load_settings(src, revision=None):
     """routing.json (abstain margin) from the adapter, or from merged weights; local dir or Hugging Face repo id."""
     rp = os.path.join(src, "routing.json")
     if not os.path.isdir(src):
         try:
             from huggingface_hub import hf_hub_download
-            rp = hf_hub_download(src, "routing.json")
+            rp = hf_hub_download(src, "routing.json", revision=revision)
         except Exception: return {}  # noqa: BLE001 - optional file
     return json.load(open(rp)) if os.path.exists(rp) else {}
 
 
-settings = load_settings(adapter or args.weights)
+settings = load_settings(adapter, adapter_rev) if adapter else load_settings(args.weights, weights_rev)
 margin = settings.get("abstain_margin", 0.0)
-tok = AutoTokenizer.from_pretrained(args.weights); enc = Encoder(tok)
+tok = AutoTokenizer.from_pretrained(args.weights, revision=weights_rev); enc = Encoder(tok)
 t0 = time.time()
-model = AutoModelForCausalLM.from_pretrained(args.weights, dtype=getattr(torch, args.dtype), device_map={"": 0}, attn_implementation="sdpa")
+model = AutoModelForCausalLM.from_pretrained(args.weights, revision=weights_rev, dtype=getattr(torch, args.dtype), device_map={"": 0},
+                                             attn_implementation="sdpa")
 if adapter:
     from peft import PeftModel
-    model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+    model = PeftModel.from_pretrained(model, adapter, revision=adapter_rev).merge_and_unload()
 model = model.eval()
 t_load = time.time() - t0
 
@@ -273,7 +281,7 @@ for n in (2, 12, 40, 64):
     infer([(w, encode(w))])
 w = {"kind": "specialist", "task": "warm up", "candidates": [{"id": f"w{i}", "name": f"W{i}", "capabilities": ["warm up"]} for i in range(16)]}
 infer([(w, encode(w))] * max(1, args.batch))
-log(f"ready model={args.model_id} weights={args.weights} adapter={adapter or '(merged)'} base={E('ROUTER_BASE_MODEL')} adapterId={E('ROUTER_ADAPTER_ID')} "
+log(f"ready model={args.model_id} weights={args.weights}@{weights_rev or 'default'} adapter={adapter or '(merged)'}@{adapter_rev or 'default'} base={E('ROUTER_BASE_MODEL')} adapterId={E('ROUTER_ADAPTER_ID')} "
     f"dtype={args.dtype} margin={margin} bind={args.host}:{args.port} load={t_load:.1f}s warm-up={time.time() - t1:.1f}s "
     f"start-to-ready={time.time() - T_START:.1f}s peakGB={torch.cuda.max_memory_allocated() / 1e9:.2f}")
 threading.Thread(target=loop, daemon=True).start()

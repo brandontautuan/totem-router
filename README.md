@@ -40,7 +40,9 @@ print(decision.scores)     # raw score per agent id, plus "?" for "none fits"
 ```
 
 `router.route_many([...])` batches many requests. To use local copies instead of downloads, pass `Router(adapter=..., base=...)`
-or set `TOTEM_ROUTER_ADAPTER` and `TOTEM_ROUTER_BASE`.
+or set `TOTEM_ROUTER_ADAPTER` and `TOTEM_ROUTER_BASE`. Downloads of the default repos are pinned to the released revisions
+above; pass `base_revision=` / `adapter_revision=` (or set `TOTEM_ROUTER_BASE_REVISION` / `TOTEM_ROUTER_ADAPTER_REVISION`) to
+load others.
 
 ## What a request looks like
 
