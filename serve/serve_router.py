@@ -30,7 +30,8 @@ from concurrent.futures import Future
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from queue import Empty, Queue
 from transformers import AutoTokenizer, AutoModelForCausalLM
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); from totem_router.encoding import MAX_CANDIDATES, Encoder, forward, decide
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); from totem_router.encoding import Encoder, forward, decide
+from totem_router.router import validate
 
 E = os.environ.get
 ap = argparse.ArgumentParser()
@@ -238,10 +239,7 @@ class H(BaseHTTPRequestHandler):
             else:
                 if data.get("model") != args.model_id or data.get("stream") or [m["role"] for m in data["messages"]] != ["system", "user"]: return self.bad()
                 task = json.loads(data["messages"][1]["content"])
-            c = task["candidates"]
-            if task["kind"] not in ("orchestrator", "specialist") or not isinstance(task["task"], str) or not 1 <= len(c) <= MAX_CANDIDATES: return self.bad()
-            if len({x["id"] for x in c}) != len(c) or any(not isinstance(x.get("name"), str) or not isinstance(x.get("capabilities"), list)
-                                                          or not all(isinstance(y, str) for y in x["capabilities"]) for x in c): return self.bad()
+            validate(task)
             encoded = encode(task)
         except (KeyError, IndexError, TypeError, ValueError, AttributeError): return self.bad()
         if state["stopping"]: return self.send_error(503)

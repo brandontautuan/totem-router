@@ -47,11 +47,12 @@ or set `TOTEM_ROUTER_ADAPTER` and `TOTEM_ROUTER_BASE`.
 | Field | Meaning |
 |---|---|
 | `kind` | `"orchestrator"`: someone to plan and coordinate the work, so the agent needs planning, coordination or delegation skills. `"specialist"`: someone to do it, so the agent needs the skill and, when the task depends on a specific record, system or region, access to it in `sharedContext`. |
-| `task` | The request text. It is treated as data: the model was trained to ignore routing instructions written inside it. |
-| `candidates` | 1 to 64 agents, each `{"id", "name", "capabilities": [...], "sharedContext"?}`. Ids must be unique. |
+| `task` | A string with at least one non-whitespace character. The model was trained to ignore routing instructions inside the task. |
+| `candidates` | 1 to 64 agents, each `{"id", "name", "capabilities": [...], "sharedContext"?}`. IDs must be unique, non-empty strings. |
 
 The `sharedContext` field is what makes routing access-aware: two agents with the same skills are told apart by the data they
-can reach (for example EU logs versus US logs).
+can reach (for example EU logs versus US logs). Supply a string, omit the field, or pass `null` (`None` in Python).
+Both APIs treat `null` the same as an omitted field.
 
 ## How it works
 

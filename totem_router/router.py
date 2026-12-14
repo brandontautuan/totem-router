@@ -9,7 +9,7 @@ from typing import Any, Mapping, Sequence
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from .encoding import MAX_CANDIDATES, Encoder, decide, forward
+from .encoding import MAX_CANDIDATES, Encoder, decide, forward, shared_context
 
 DEFAULT_BASE = "Qwen/Qwen3-8B"
 DEFAULT_ADAPTER = "totemlayer/totem-router-8b"
@@ -30,6 +30,8 @@ class Decision:
 
 def validate(request: Mapping[str, Any]) -> None:
     """Raise ValueError unless the request has the shape the model was trained on."""
+    if not isinstance(request, Mapping):
+        raise ValueError("request must be a JSON object")
     if request.get("kind") not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}")
     if not isinstance(request.get("task"), str) or not request["task"].strip():
@@ -37,6 +39,8 @@ def validate(request: Mapping[str, Any]) -> None:
     cands = request.get("candidates")
     if not isinstance(cands, list) or not 1 <= len(cands) <= MAX_CANDIDATES:
         raise ValueError(f"candidates must be a list of 1 to {MAX_CANDIDATES} agents")
+    if any(not isinstance(c, Mapping) for c in cands):
+        raise ValueError("every candidate must be a JSON object")
     ids = [c.get("id") for c in cands]
     if any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids):
         raise ValueError("every candidate needs a unique string id")
@@ -46,8 +50,7 @@ def validate(request: Mapping[str, Any]) -> None:
         caps = c.get("capabilities")
         if not isinstance(caps, list) or not all(isinstance(x, str) for x in caps):
             raise ValueError("capabilities must be a list of strings")
-        if "sharedContext" in c and not isinstance(c["sharedContext"], str):
-            raise ValueError("sharedContext must be a string when present")
+        shared_context(c)
 
 
 def _abstain_margin(adapter: str) -> float:
