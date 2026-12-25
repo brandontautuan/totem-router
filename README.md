@@ -121,6 +121,22 @@ python eval/run_eval.py --reference eval/reference_scores.jsonl
 This routes all 466 decisions in [eval/gate.jsonl](eval/gate.jsonl) and should report 464 correct, 0 wrong, 2 missed and
 0 flips, with every decision matching the released reference scores.
 
+### Check the reference scores without a model
+
+```sh
+python eval/verify_reference.py        # check the released files
+python eval/test_verify_reference.py   # test the checker
+```
+
+Both need only Python 3.10+: no GPU, downloads or installed packages. The check passes when the two released files are
+byte-identical to the release (SHA-256), every row and forward/reverse pair is complete and valid, and the stored scores give
+464 correct, 0 wrong, 2 missed and 0 flips over 466 rows. `--fixture GATE REFERENCE` checks other files in the same format.
+
+This shows that the stored scores support the published counts. It does not run the model, so it cannot show that the weights
+produced those scores; `run_eval.py` does run the model, at the [pinned revisions](https://github.com/brandontautuan/totem-router/pull/3)
+by default. Candidates are sorted before encoding, so the two rows of a pair give the model the same input: the 466 rows
+hold 233 distinct inputs, and 0 flips is the expected result.
+
 ## Train your own
 
 ```sh
